@@ -43,6 +43,8 @@ export type Environment = {
   USE_POOL: string;
   VERCEL: string;
   ENABLE_ASYNC_TASKER: string;
+  // Comma-separated allow-list of origins permitted to make cross-origin requests.
+  API_CORS_ALLOWED_ORIGINS: string;
 };
 
 export const getEnv = <K extends keyof Environment>(key: K, fallback?: Environment[K]): Environment[K] => {

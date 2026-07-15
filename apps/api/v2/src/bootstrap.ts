@@ -20,6 +20,7 @@ import { TRPCExceptionFilter } from "./filters/trpc-exception.filter";
 import { HttpExceptionFilter } from "@/filters/http-exception.filter";
 import { PrismaExceptionFilter } from "@/filters/prisma-exception.filter";
 import { ZodExceptionFilter } from "@/filters/zod-exception.filter";
+import { isOriginAllowed } from "@/lib/is-origin-allowed/is-origin-allowed";
 
 const logger: Logger = new Logger("Bootstrap");
 
@@ -40,8 +41,28 @@ export const bootstrap = (app: NestExpressApplication): NestExpressApplication =
       defaultVersion: VERSION_2024_04_15,
     });
     app.use(helmet());
+    const allowedOrigins = (process.env.API_CORS_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0);
+    const allowAllInDevelopment = allowedOrigins.length === 0 && process.env.NODE_ENV !== "production";
     app.enableCors({
-      origin: "*",
+      origin: (
+        origin: string | undefined,
+        callback: (error: Error | null, allow?: boolean) => void
+      ): void => {
+        // Requests without an Origin header (e.g. same-origin, server-to-server, curl) are not
+        // subject to CORS, so there is nothing to validate.
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (allowAllInDevelopment) {
+          callback(null, true);
+          return;
+        }
+        callback(null, isOriginAllowed(origin, allowedOrigins));
+      },
       methods: ["GET", "PATCH", "DELETE", "HEAD", "POST", "PUT", "OPTIONS"],
       allowedHeaders: [
         X_CAL_CLIENT_ID,
